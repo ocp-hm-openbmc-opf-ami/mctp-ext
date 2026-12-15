@@ -60,8 +60,8 @@ MCTPI2CDiscovery::MCTPI2CDiscovery(
         {
             try
             {
-                arpIgnoreAddresses.insert(static_cast<std::uint8_t>(
-                    std::stoul(hex, nullptr, 16)));
+                arpIgnoreAddresses.insert(
+                    static_cast<std::uint8_t>(std::stoul(hex, nullptr, 16)));
             }
             catch (const std::exception& e)
             {
@@ -76,17 +76,12 @@ MCTPI2CDiscovery::MCTPI2CDiscovery(
 
 void MCTPI2CDiscovery::startHotplugTask(std::chrono::seconds interval)
 {
-    hotplugTask.emplace(bus->get_io_context(), interval,
-                        [this]() { run(); });
+    hotplugTask.emplace(bus->get_io_context(), interval, [this]() { run(); });
 }
 
 void MCTPI2CDiscovery::run()
 {
     debug("=== Starting I2C Discovery ===");
-
-    // Ensure mux idle mode is set to connect; kernel may reset on deferred
-    // probe
-    ensureMuxIdleMode();
 
     // Clear per-cycle tracking
     staleArpAddresses.clear();
@@ -125,6 +120,15 @@ void MCTPI2CDiscovery::run()
     {
         debug("Scanning configured I2C devices...");
         scanConfiguredDevices();
+    }
+
+    for (const auto& device : getLinksViaNetlink("mctpi2c"))
+    {
+        if (!ensureInterfaceReady(device, config.ownEID, i2cNet, config.mtu))
+        {
+            warning("Failed to ensure I2C interface {IFACE} is ready", "IFACE",
+                    device);
+        }
     }
 
     std::filesystem::remove(busyFilePath);
@@ -938,7 +942,7 @@ bool MCTPI2CDiscovery::performARPOnBus(std::uint8_t busNum,
         manageDeviceViaReactor(busNum, assignAddr, device);
         return true;
 #else
-        auto response = assignEndpoint(device, addrVector);
+        auto response = setupEndpoint(device, addrVector);
 
         if (response.eid != 0)
         {
@@ -1377,4 +1381,3 @@ void MCTPI2CDiscovery::manageDeviceViaReactor(
     }
 }
 #endif
-

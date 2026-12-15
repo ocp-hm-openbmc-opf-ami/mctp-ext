@@ -164,6 +164,16 @@ class MCTPDiscovery
         const std::vector<std::uint8_t>& address);
 
     /**
+     * @brief Set up an endpoint via the SetupEndpoint D-Bus method
+     * @param interfaceName MCTP interface name
+     * @param address Physical address vector
+     * @return SetupEndpoint response with assigned EID and network info
+     */
+    AssignEndpointResponse setupEndpoint(
+        const std::string& interfaceName,
+        const std::vector<std::uint8_t>& address);
+
+    /**
      * @brief Remove endpoint via D-Bus using network ID and endpoint ID
      * D-Bus path format:
      * /au/com/codeconstruct/mctp/networks/<network-id>/endpoints/<endpoint-id>
