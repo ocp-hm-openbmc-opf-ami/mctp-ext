@@ -148,8 +148,7 @@ void MCTPDiscovery::initHostMonitoring(
             [](uint8_t idx) {
                 info("Host{HOST} powered on", "HOST", idx);
                 auto states = MCTPDiscovery::getHostStates();
-                size_t onCount =
-                    std::count(states.begin(), states.end(), true);
+                size_t onCount = std::count(states.begin(), states.end(), true);
                 if (onCount <= 1)
                 {
                     info("First host powered on: resuming shared discovery "
@@ -255,6 +254,41 @@ MCTPDiscovery::AssignEndpointResponse MCTPDiscovery::assignEndpoint(
     catch (const std::exception& e)
     {
         warning("Failed to call AssignEndpoint on {NAME}: {ERROR}", "NAME",
+                interfaceName, "ERROR", e.what());
+        return response;
+    }
+}
+
+MCTPDiscovery::AssignEndpointResponse MCTPDiscovery::setupEndpoint(
+    const std::string& interfaceName, const std::vector<std::uint8_t>& address)
+{
+    AssignEndpointResponse response = {0, 0, "", false};
+
+    info("Calling SetupEndpoint on interface {NAME}", "NAME", interfaceName);
+
+    try
+    {
+        std::string objPath =
+            std::format("{}{}", mctp::dbus::interfacesPath, interfaceName);
+
+        auto method = bus->new_method_call(
+            std::string(mctp::dbus::service).c_str(), objPath.c_str(),
+            std::string(mctp::dbus::busOwnerInterface).c_str(),
+            "SetupEndpoint");
+        method.append(address);
+
+        auto reply = bus->call(method);
+        reply.read(response.eid, response.networkId, response.interface,
+                   response.probed);
+
+        info("SetupEndpoint returned: EID={EID}, net={NET}, intf={INTF}", "EID",
+             static_cast<int>(response.eid), "NET", response.networkId, "INTF",
+             response.interface);
+        return response;
+    }
+    catch (const std::exception& e)
+    {
+        warning("Failed to call SetupEndpoint on {NAME}: {ERROR}", "NAME",
                 interfaceName, "ERROR", e.what());
         return response;
     }
@@ -386,8 +420,8 @@ bool MCTPDiscovery::ensureInterfaceReady(const std::string& interfaceName,
                             continue;
                         }
                         int afLen = RTA_PAYLOAD(rta);
-                        for (auto* af =
-                                 reinterpret_cast<struct rtattr*>(RTA_DATA(rta));
+                        for (auto* af = reinterpret_cast<struct rtattr*>(
+                                 RTA_DATA(rta));
                              RTA_OK(af, afLen); af = RTA_NEXT(af, afLen))
                         {
                             if ((af->rta_type & ~NLA_F_NESTED) != AF_MCTP)
